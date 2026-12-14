@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gentection: Generative Priors for Label-Free Multi-Sensor Detection</title>
+  <meta name="description"
+        content="Gentection restores degraded images for an unchanged detector using a frozen generative prior and a small adapter trained on unlabeled image pairs, and fuses detections across several restorations.">
+  <meta name="keywords" content="Gentection, object detection, image restoration, generative prior, multi-sensor, haze, super-resolution">
+
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;700&family=Noto+Sans:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./static/css/site.css">
+  <link rel="icon" href="data:,">
+  <script defer src="./static/js/fontawesome.all.min.js"></script>
+  <script src="./static/js/compare_data.js"></script>
+  <script src="./static/js/demo.js"></script>
+  <script src="./static/js/anim_data.js"></script>
+  <script src="./static/js/vote_anim.js"></script>
+  <script src="./static/js/results.js"></script>
+  <script src="./static/js/nav.js"></script>
+  <script src="./static/js/reveal.js"></script>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ===== Title ===== -->
+  <header>
+    <h1><span class="name">Gentection</span>: Generative Priors for<br>Label-Free Multi-Sensor Detection</h1>
+    <div class="authors"><span>Alon Levy<sup>1,2</sup></span><span>Dov Danon<sup>2</sup></span><span>Lior Wayn<sup>3</sup></span><span>Nathaniel Shimoni<sup>4</sup></span><span>Rimon Shy Molakandov<sup>5</sup></span><span>Amit H. Bermano<sup>2</sup></span></div>
+    <div class="affil"><span><sup>1</sup>Hebrew University of Jerusalem</span><span><sup>2</sup>Tel Aviv University</span><span><sup>3</sup>Independent Researcher</span><span><sup>4</sup>Ben Gurion University of the Negev</span><span><sup>5</sup>MICA medical AI</span></div>
+    <div class="links">
+      <a class="btn soon" href="#"><i class="fas fa-scroll"></i>arXiv</a>
+      <a class="btn soon" href="https://github.com/gentection/gentection"><i class="fab fa-github"></i>Code</a>
+    </div>
+  </header>
+
+  <nav class="secnav" aria-label="Sections">
+    <a href="#overview">Overview</a><a href="#abstract">Abstract</a><a href="#method">Method</a><a href="#agreement">Agreement</a><a href="#results">Results</a><a href="#examples">Examples</a><a href="#bibtex">BibTeX</a>
+  </nav>
+
+  <!-- ===== Restorations Vote (hero) ===== -->
+  <section class="hero-vote" id="overview">
+    <h2>Multi Seed Detection</h2>
+    <p class="lede">Each frame is restored multiple times with different seeds, using only a trained adapter with a generative prior. Each restoration is detected separately and fused.</p>
+    <div id="vote-anim"></div>
+    <div class="legend">
+      <span style="--c:var(--tp)">detected</span>
+      <span style="--c:var(--fp)">hallucinated or false</span>
+      <span style="--c:var(--miss)">missed</span>
+      <span class="dashed" style="--c:var(--miss)">low-confidence detection</span>
+      <span class="dashed" style="--c:var(--fp)">hallucinated, removed by fusion</span>
+    </div>
+    <div class="va-controls" id="vote-replay"></div>
+  </section>
+
+  <!-- ===== Abstract ===== -->
+  <section id="abstract">
+    <h2>Abstract</h2>
+    <div class="narrow abstract">
+      <p>Degraded images are a pain point for many practical detection scenarios. Typical approaches require training a
+        detector or a restorer for each degradation, with dedicated losses, and large amounts of labeled data. The extensive
+        knowledge of generative priors can be employed to circumvent training, but current literature using generative
+        models strays away from the prior through training and hallucination-reducing restrictions.</p>
+      <p>We present <b><i>Gentection</i></b>, a generative framework for improved detection under degradation with little
+        training and no labels. A lightweight adapter trained on a small set of clean and synthetically degraded pairs
+        suffices to restore various degradations, and naturally supports additional modalities through conditioning.
+        <b><i>Gentection</i></b> further leverages the model's noise as a signal for confidence: we restore each image
+        several times, and objects the restorations agree on are far more likely to be real. This raises accuracy and
+        suppresses hallucination.</p>
+      <p>Experiments across synthetic haze with an infrared or depth reference, super-resolution and real haze show that
+        <b><i>Gentection</i></b> outperforms state-of-the-art restoration and fusion methods trained on the same data even
+        when including labels. In the medical domain, <b><i>Gentection</i></b> is demonstrated to bridge the gap between
+        non-invasive and accurate imaging in breast lesion detection.</p>
+    </div>
+    <div class="teaser"><img src="./static/images/teaser.png"
+       alt="Three degraded inputs (KITTI with depth, M3FD with infrared, low-resolution COCO), three restorations each, and the fused detections on the clean frame."></div>
+    <p class="teaser-cap"><b><i>Gentection</i></b> restores degraded RGB input images with optional additional modalities (left) in order to improve detection of an unaltered detector. Using a lightly adapted generator, the restoration is performed a few times (middle). The detection results of each restoration are fused together (right). The fusion keeps objects the restorations agree on and drops hallucinations (dashed).</p>
+  </section>
+
+  <!-- ===== Method ===== -->
+  <section id="method">
+    <h2>Method</h2>
+    <div class="narrow abstract">
+      <p>Existing methods that use generative models do not take advantage of the full potential of the prior. They use the prior for
+        restoration but rely solely on the detector for detection, with no way for the prior to express its signal. We
+        extract the prior's signal for detection using multiple restorations created with different seeds. Training only an
+        adapter on a small dataset, and relying on the prior's extensive knowledge, lets us use different modalities as
+        inputs and avoid special losses, extra components or label-based training.</p>
+    </div>
+    <div class="pills">
+      <div class="pill"><div class="pill-h"><i class="fas fa-seedling"></i><b>Noise as confidence</b></div>
+        <p>Several seeds restore the same frame. Objects the restorations agree on are promoted, and hallucinations are demoted.</p></div>
+      <div class="pill"><div class="pill-h"><i class="fas fa-layer-group"></i><b>Versatile</b></div>
+        <p>A single architecture across degradations, input modalities and detectors.</p></div>
+      <div class="pill"><div class="pill-h"><i class="fas fa-feather-alt"></i><b>Simple recipe</b></div>
+        <p>One adapter trained on a small set of image pairs. No box labels, no special losses, no extra components. Trains and runs on a single GPU.</p></div>
+    </div>
+    <figure><img src="./static/images/overview.png" alt="Method overview: training with a LoRA adapter on a frozen generator, and inference with several seeds whose detections are fused."></figure>
+  </section>
+
+
+  <!-- ===== Agreement ===== -->
+  <section id="agreement">
+    <h2>Agreement between Restorations</h2>
+    <div class="narrow abstract">
+      <p>The generator returns an image with no measure of confidence, and hallucinated objects are drawn as sharply as
+        real ones, posing the risk of false detections. We use the randomness distribution as a proxy for the prior's
+        certainty: each restoration is generated from fresh noise conditioned on the references. A real object is pinned by evidence in the references, so it tends to recur across
+        samples, whereas a hallucinated one is filled in and depends on the noise, so it tends to appear in some samples and
+        not in others. The persistence of an object across samples thus becomes the prior's confidence in it.</p>
+      <p>The more restorations find a box, the more likely it is a real object. Fusing restorations raises accuracy with
+        every one added, with or without a second sensor. A depth reference also helps the prior pinpoint real objects and
+        invent less.</p>
+    </div>
+    <figure class="narrow"><img src="./static/images/agreement.png" alt="Agreement between restorations predicts real objects.">
+      <figcaption>KITTI test set, YOLO26x. (a) <i>p</i>(real | <i>k</i>), the share of fused boxes that match a
+        ground-truth object.
+        (b) mAP<sub>50-95</sub>, mean over subsets of the seven seeds. The legend in (b) applies to both panels.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ===== Results at a glance ===== -->
+  <section id="results">
+    <h2>Main Results</h2>
+    <div class="narrow abstract">
+      <p>The same frozen detector scores far higher on our restorations than on the degraded input in every setting:
+        synthetic haze with RGB alone, with LiDAR depth or with infrared, and super-resolution. A second sensor adds a clear
+        gain over RGB alone, and fusing three seeds adds more over a single restoration. On real haze, the KITTI depth adapter
+        applies zero-shot and still improves detection. No box labels are used to train any adapter.</p>
+    </div>
+    <div class="rs-tabs cmp-scenes"></div>
+    <div class="rs-legend legend"></div>
+    <div class="rs-charts">
+      <div class="rs-panel rs-main"></div>
+      <div class="rs-panel rs-rtts"></div>
+    </div>
+    <figure><figcaption>Frozen YOLO26x. Left: mAP<sub>50-95</sub> on the test sets of KITTI (1,291 frames), M3FD (500) and
+      COCO val2017. Right: mAP<sub>50</sub> on all 4,322 RTTS images, real haze, with the KITTI depth adapter applied zero-shot.
+      One restoration is the mean over three seeds. The strongest competitor is the best competing method in the paper's
+      table for that setting and object size. Hover its bar for the name. The size views use the paper's small, medium
+      and large columns. The dark line marks the same detector on clean images
+      (high-resolution images for COCO). RTTS has no clean counterpart.</figcaption></figure>
+  </section>
+
+  <!-- ===== Before / after ===== -->
+  <section id="examples">
+    <h2>Detecting Through Degradations</h2>
+    <p class="lede">One slider moves all three panels. Each panel is one seed of ours, on the right. On the left, the degraded input.</p>
+    <div id="compare">
+      <div class="cmp-inputs"></div>
+      <div class="cmp-scenes"></div>
+      <div class="cmp-bar">
+        <span>Left: <b class="cmp-left"></b></span>
+        <span class="cmp-toggles">
+          <label><input type="checkbox" class="cmp-boxes" checked> boxes</label>
+        </span>
+        <span>Right: <b class="cmp-label-right">Ours, one panel per seed</b></span>
+      </div>
+      <div class="cmp-rows"></div>
+      <div class="cmp-combine"><button class="btn cmp-combine-btn"><i class="fas fa-object-group"></i> Combine the three seeds</button></div>
+      <div class="cmp-fused" hidden>
+        <div class="cmp-fused-head"></div>
+        <div class="cmp-fused-stage"><img alt="Fused detections"><svg preserveAspectRatio="none"></svg></div>
+      </div>
+      <p class="cmp-hint">Badges count the restorations whose detections went into each fused box, including low-confidence
+        ones (dashed yellow), which the fusion combines into one confident box.</p>
+      <div class="legend">
+        <span style="--c:var(--tp)">detected</span>
+        <span style="--c:var(--fp)">hallucinated or false</span>
+        <span style="--c:var(--miss)">missed</span>
+        <span class="dashed" style="--c:var(--miss)">low-confidence detection</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== BibTeX ===== -->
+  <section id="bibtex">
+    <h2>BibTeX</h2>
+<pre>@article{gentection,
+  author = {Levy, Alon and Danon, Dov and Wayn, Lior and Shimoni, Nathaniel and Shy Molakandov, Rimon and Bermano, Amit H.},
+  title  = {Gentection: Generative Priors for Label-Free Multi-Sensor Detection},
+  year   = {2026},
+}</pre>
+  </section>
+</div>
+
+<footer>Website template adapted from <a href="https://github.com/nerfies/nerfies.github.io">Nerfies</a>,
+  licensed under <a href="http://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</footer>
+</body>
+</html>
