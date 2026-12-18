@@ -12,4 +12,10 @@ document.addEventListener("DOMContentLoaded", () => {
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) set(e.target.id); }),
     { rootMargin: "-45% 0px -50% 0px" });
   secs.forEach((s) => io.observe(s));
+  // The first link goes to the very top of the page, title included.
+  links[0].addEventListener("click", (e) => {
+    e.preventDefault();
+    window.scrollTo({ top: 0 });
+    history.replaceState(null, "", location.pathname + location.search);
+  });
 });
