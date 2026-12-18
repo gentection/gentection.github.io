@@ -11,6 +11,7 @@ document.addEventListener("DOMContentLoaded", () => {
   });
   const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) set(e.target.id); }),
     { rootMargin: "-45% 0px -50% 0px" });
+  if (secs[0]) set(secs[0].id);   // the first link is lit at the top of the page
   secs.forEach((s) => io.observe(s));
   // The first link goes to the very top of the page, title included.
   links[0].addEventListener("click", (e) => {

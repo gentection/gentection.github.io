@@ -206,12 +206,12 @@ footer a { color:var(--muted); }
 .cmp-input figcaption { margin-top:3px; text-align:center; font-size:.8rem; color:var(--muted); }
 
 /* sticky section menu */
-.secnav { position:sticky; top:0; z-index:50; display:flex; justify-content:center; gap:4px; padding:8px 0; margin-top:8px;
+.secnav { position:sticky; top:0; z-index:50; display:flex; justify-content:center; gap:6px; padding:8px 0; margin-top:8px;
   background:rgba(255,255,255,.92); backdrop-filter:blur(6px); border-bottom:1px solid var(--line);
   box-shadow:0 0 0 100vmax rgba(255,255,255,.92); clip-path:inset(0 -100vmax); overflow-x:auto; scrollbar-width:none; }
-.secnav a { padding:4px 12px; border-radius:999px; color:var(--muted); text-decoration:none; font-size:.88rem; white-space:nowrap; }
+.secnav a { padding:4px 14px; border-radius:4px; border:1px solid var(--line); background:#fff; color:var(--muted); text-decoration:none; font-size:.88rem; white-space:nowrap; }
 .secnav a:hover { color:var(--ink); background:var(--soft); }
-.secnav a.on { color:var(--ink); background:var(--accent); }
+.secnav a.on { color:var(--ink); background:var(--accent); border-color:var(--accent); }
 section[id] { scroll-margin-top:52px; }
 @media (max-width:760px) { .secnav { justify-content:flex-start; } }
 
