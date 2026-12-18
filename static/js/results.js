@@ -94,7 +94,7 @@
     if (!root) return;
     const legend = root.querySelector(".rs-legend");
     SERIES.forEach((s) => { legend.insertAdjacentHTML("beforeend", `<span><i class="rs-sw ${s.cls}"></i>${s.label}</span>`); });
-    legend.insertAdjacentHTML("beforeend", `<span><i class="rs-sw rs-clean-sw"></i>Clean images (ceiling)</span>`);
+    legend.insertAdjacentHTML("beforeend", `<span><i class="rs-sw rs-clean-sw"></i>Clean images</span>`);
 
     const charts = root.querySelector(".rs-charts"), tabs = root.querySelector(".rs-tabs");
     let seen = false;

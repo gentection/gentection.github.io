@@ -2,9 +2,13 @@
 
 Alon Levy, Dov Danon, Lior Wayn, Nathaniel Shimoni, Rimon Shy Molakandov, Amit H. Bermano
 
-Source of the project page: https://gentection.github.io
+Project page: https://gentection.github.io
+
+Paper: arXiv link coming soon
 
 Code: https://github.com/gentection/gentection
+
+Weights: https://huggingface.co/gentection/gentection
 
 ## Citation
 

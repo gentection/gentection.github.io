@@ -3,7 +3,7 @@
 (function () {
   const A = window.ANIM;
   const IMG = "./static/images/anim/";
-  const W = 1000, H = 490;                        // logical stage; scaled to the page width
+  const W = 1000, H = 490;                        // logical stage, scaled to the page width
   const SEEDS = [0, 1, 2];
 
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
