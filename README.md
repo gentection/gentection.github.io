@@ -4,7 +4,7 @@ Alon Levy, Dov Danon, Lior Wayn, Nathaniel Shimoni, Rimon Shy Molakandov, Amit H
 
 Project page: https://gentection.github.io
 
-Paper: arXiv link coming soon
+Paper: https://arxiv.org/abs/2612.32242
 
 Code: https://github.com/gentection/gentection
 
