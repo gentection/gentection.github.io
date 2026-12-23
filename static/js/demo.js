@@ -38,6 +38,7 @@
 
     function pick(i) {
       scene = C[i];
+      pos = scene.split || 50;   // where the slider starts on this scene
       if (typeof resetFused === "function") resetFused();
       [...tabs.children].forEach((b, j) => b.classList.toggle("active", j === i));
       sel.textContent = scene.left[0].label;  // left side is always the degraded input (left[0])
@@ -190,7 +191,9 @@
         add(b, "bx-" + b[4]);
         if (b[5] > 0) {
           const v = document.createElement("div"); v.className = "cmp-vote"; v.textContent = `${b[5]}/3`;
-          Object.assign(v.style, { left: ((b[0] + b[2]) / scene.w) * 100 + "%", top: (b[1] / scene.h) * 100 + "%" });
+          // kept inside the frame, so a badge on a box at the edge is not cut off
+          Object.assign(v.style, { left: `clamp(16px, ${((b[0] + b[2]) / scene.w) * 100}%, calc(100% - 16px))`,
+            top: `clamp(10px, ${(b[1] / scene.h) * 100}%, calc(100% - 10px))` });
           fusedStage.appendChild(v);
           v.animate([{ transform: "translate(-50%,-50%) scale(0)" }, { transform: "translate(-50%,-50%) scale(1)" }],
             { duration: 260, easing: "cubic-bezier(.3,1.6,.6,1)", fill: "forwards" });
