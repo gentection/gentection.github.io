@@ -17,6 +17,7 @@
   <script src="./static/js/anim_data.js"></script>
   <script src="./static/js/vote_anim.js"></script>
   <script src="./static/js/results.js"></script>
+  <script src="./static/js/agreement.js"></script>
   <script src="./static/js/nav.js"></script>
   <script src="./static/js/reveal.js"></script>
 </head>
@@ -113,11 +114,15 @@
         every one added, with or without a second sensor. A depth reference also helps the prior pinpoint real objects and
         invent less.</p>
     </div>
-    <figure class="narrow"><img src="./static/images/agreement.png" alt="Agreement between restorations predicts real objects.">
-      <figcaption>KITTI test set, YOLO26x. (a) <i>p</i>(real | <i>k</i>), the share of fused boxes that match a
-        ground-truth object.
-        (b) mAP<sub>50-95</sub>, mean over subsets of the seven seeds. The legend in (b) applies to both panels.</figcaption>
-    </figure>
+    <div class="ag-legend rs-legend legend"></div>
+    <div class="ag-charts">
+      <div class="ag-panel ag-bars"></div>
+      <div class="ag-panel ag-line"></div>
+    </div>
+    <figure class="narrow"><figcaption>KITTI test set (1,291 frames), YOLO26x. Left: <i>p</i>(real | <i>k</i>), the share of fused boxes
+      that match a ground-truth object, by the number <i>k</i> of the seven restorations that contain the box.
+      Right: mAP<sub>50-95</sub> by the number of restorations fused, mean over subsets of the seven seeds.
+      Hover a bar or a point for the values.</figcaption></figure>
   </section>
 
   <!-- ===== Results at a glance ===== -->

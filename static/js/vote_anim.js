@@ -1,5 +1,5 @@
 // Animated "Restorations Vote", two cases picked with buttons:
-// inputs -> restorer -> 3 seeds (together, in a column) -> detections -> boxes fly to the original frame and fuse.
+// inputs -> generator -> 3 seeds denoised together -> detections -> boxes fly to the original frame and fuse.
 (function () {
   const A = window.ANIM;
   const IMG = "./static/images/anim/";
@@ -15,10 +15,31 @@
     return e;
   };
   const place = (e, r) => Object.assign(e.style, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px" });
+  // moves and resizes an element placed at rectangle a so that it covers rectangle b, using only a transform
+  const morph = (a, b) => `translate(${b.x - a.x}px,${b.y - a.y}px) scale(${b.w / a.w},${b.h / a.h})`;
   const clamp01 = (v) => Math.max(0, Math.min(1, v));
   const boxRect = (b, p) => {
     const x0 = clamp01(b.x0), y0 = clamp01(b.y0), x1 = clamp01(b.x1), y1 = clamp01(b.y1);
     return { x: p.x + x0 * p.w, y: p.y + y0 * p.h, w: Math.max(2, (x1 - x0) * p.w), h: Math.max(2, (y1 - y0) * p.h) };
+  };
+  // each restoration starts from its own random noise: fine grey grain over a few soft light and dark patches,
+  // so the three seeds look like noise and still differ from each other at a glance
+  const noise = (c) => {
+    const w = c.width, h = c.height, g = c.getContext("2d"), d = g.createImageData(w, h);
+    const gw = 6, gh = 4, grid = Array.from({ length: gw * gh }, () => Math.random());
+    const ease = (t) => t * t * (3 - 2 * t);
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const fx = x / (w - 1) * (gw - 1), fy = y / (h - 1) * (gh - 1);
+        const x0 = Math.min(gw - 2, Math.floor(fx)), y0 = Math.min(gh - 2, Math.floor(fy));
+        const tx = ease(fx - x0), ty = ease(fy - y0), at = (i, j) => grid[j * gw + i];
+        const low = (at(x0, y0) * (1 - tx) + at(x0 + 1, y0) * tx) * (1 - ty) + (at(x0, y0 + 1) * (1 - tx) + at(x0 + 1, y0 + 1) * tx) * ty;
+        const v = 100 + low * 105 + (Math.random() - .5) * 64, i = (y * w + x) * 4;
+        d.data[i] = v - 8; d.data[i + 1] = v; d.data[i + 2] = v + 12; d.data[i + 3] = 255;
+      }
+    }
+    g.putImageData(d, 0, 0);
+    return c;
   };
   const fade = (e, from, to, ms, delay = 0) => e.animate([{ opacity: from }, { opacity: to }], { duration: ms, delay, fill: "both" });
   const fit = (aspect, cx, cy, cw, ch) => {
@@ -31,7 +52,7 @@
     const L = {};
     L.input = fit(sc.inAspect, 105, sc.ref ? 170 : 250, 200, 120);
     if (sc.ref) L.ref = fit(sc.inAspect, 105, 330, 200, 120);
-    L.gen = { x: 262, y: 140, w: 116, h: 220 };
+    L.gen = { x: 245, y: 164, w: 150, h: 172 };
     // three seeds in a column
     L.seeds = [85, 250, 415].map((cy) => fit(sc.aspect, 565, cy, 260, 125));
     L.fused = fit(sc.aspect, 875, 250, 250, 170);
@@ -48,7 +69,7 @@
     stage.style.width = W + "px"; stage.style.height = H + "px";
     // Replay sits below the legend (index.html #vote-replay)
     const controls = document.getElementById("vote-replay") || el("div", "va-controls", host);
-    const replay = el("button", "btn light", controls, '<i class="fas fa-redo"></i> Replay');
+    const replay = el("button", "va-replay", controls, '<i class="fas fa-redo"></i>Replay');
 
     let cur = 0, run = 0;
     // one button per case
@@ -60,7 +81,8 @@
 
     function rescale() {
       const s = Math.min(1, fitBox.clientWidth / W);
-      stage.style.transform = `scale(${s})`;
+      // zoom lays the stage out at its real size, so text and lines stay sharp. Scaling is the fallback.
+      if ("zoom" in stage.style) stage.style.zoom = s; else stage.style.transform = `scale(${s})`;
       fitBox.style.height = H * s + "px";
     }
     window.addEventListener("resize", rescale);
@@ -86,11 +108,13 @@
         const len = p.getTotalLength();
         p.style.strokeDasharray = len; p.style.strokeDashoffset = len; p.style.opacity = 0;
         // the head appears only once the line has reached it
-        return () => {
+        const start = () => {
           p.style.opacity = 1;
-          p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 450, fill: "forwards", easing: "ease-out" })
+          p.animate([{ strokeDashoffset: len }, { strokeDashoffset: 0 }], { duration: 200, fill: "forwards", easing: "ease-out" })
             .onfinish = () => { p.style.strokeDasharray = "none"; p.setAttribute("marker-end", "url(#va-head)"); };
         };
+        start.path = p;
+        return start;
       };
       // S-curve that ends in a short straight run, so the head sits on a horizontal line
       const curve = (x1, y1, x2, y2) => { const xe = x2 - 12, mx = (x1 + xe) / 2; return `M${x1},${y1} C${mx},${y1} ${mx},${y2} ${xe},${y2} L${x2},${y2}`; };
@@ -101,7 +125,7 @@
         const lab = el("div", "va-label", stage, label);
         Object.assign(lab.style, { left: r.x - 30 + "px", top: r.y - 21 + "px", width: r.w + 60 + "px" });
         wrap.style.opacity = 0; lab.style.opacity = 0;
-        return { wrap, lab, r };
+        return { wrap, lab, r, im };
       };
       const show = (pp, ms = 450) => [pp.wrap, pp.lab].forEach((e) => fade(e, 0, 1, ms));
       const pIn = panel(L.input, sc.input, sc.inputLabel);
@@ -110,11 +134,10 @@
       const pFused = panel(L.fused, sc.fusedBg, sc.fusedLabel);
 
       const gen = el("div", "va-gen", stage,
-        '<div class="va-gen-title">Frozen generator</div>' +
-        '<div class="va-lora">LoRA adapter</div>' +
-        '<div class="va-seedrow">' + SEEDS.map((i) => `<span class="va-seedicon"><i class="fas fa-seedling"></i><small>${i + 1}</small></span>`).join("") + "</div>");
+        '<div class="va-gen-title">Generative prior</div>' +
+        '<div class="va-layers">' + '<div class="va-layer"><span class="va-w"></span><span class="va-a"></span></div>'.repeat(5) + "</div>" +
+        '<div class="va-gen-key"><i></i>LoRA adapter</div>');
       place(gen, L.gen); gen.style.opacity = 0;
-      const seedRow = gen.querySelector(".va-seedrow"); seedRow.style.opacity = 0;  // seeds appear once the inputs are in
 
       const gx = L.gen.x + L.gen.w + 6, gy = L.gen.y + L.gen.h / 2;
       const aIns = [arrow(curve(L.input.x + L.input.w + 6, L.input.y + L.input.h / 2, L.gen.x - 6, L.gen.y + L.gen.h * (pRef ? .34 : .5)))];
@@ -138,47 +161,67 @@
       await wait(150); if (!alive()) return;
 
       // ---- 2. into the generator ----
-      gen.animate([{ opacity: 0, transform: "scale(.9)" }, { opacity: 1, transform: "scale(1)" }], { duration: 400, fill: "forwards" });
+      gen.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }],
+        { duration: 450, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
       aIns.forEach((f) => f());
-      await wait(350); if (!alive()) return;
-      const flyIn = (r, img, ty) => {
-        const ghost = el("img", "va-ghost", stage); ghost.src = IMG + img; place(ghost, r);
-        const dx = L.gen.x + L.gen.w / 2 - (r.x + r.w / 2), dy = L.gen.y + ty - (r.y + r.h / 2);
-        return ghost.animate([
-          { transform: "translate(0,0) scale(1)", opacity: .9 },
-          { transform: `translate(${dx}px,${dy}px) scale(.25)`, opacity: 0 },
-        ], { duration: 900, easing: "cubic-bezier(.5,0,.75,0)", fill: "forwards" }).finished.then(() => ghost.remove());
-      };
-      const ins = [flyIn(L.input, sc.input, L.gen.h * (pRef ? .34 : .5))];
-      if (pRef) ins.push(flyIn(L.ref, sc.ref, L.gen.h * .66));
-      await Promise.all(ins); if (!alive()) return;
-      seedRow.animate([{ opacity: 0, transform: "scale(.6)" }, { opacity: 1, transform: "scale(1)" }],
-        { duration: 400, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" });
-      await wait(450); if (!alive()) return;
-      gen.classList.add("va-busy");
-      await wait(1100); if (!alive()) return;
+      await wait(800); if (!alive()) return;
 
-      // ---- 3. three seeds, together ----
-      const icons = [...gen.querySelectorAll(".va-seedicon")];
-      const st = stage.getBoundingClientRect(), sc_ = st.width / W;
-      SEEDS.forEach((i) => {
-        const r = L.seeds[i];
-        aOut[i]();
-        const ic = icons[i].getBoundingClientRect();
-        const sx = (ic.left - st.left) / sc_, sy = (ic.top - st.top) / sc_;
-        const fly = el("div", "va-seedfly", stage, '<i class="fas fa-seedling"></i>');
-        Object.assign(fly.style, { left: sx + "px", top: sy + "px" });
-        fly.animate([
-          { transform: "translate(0,0) scale(1)", opacity: 1 },
-          { transform: `translate(${r.x + r.w / 2 - sx - 10}px,${r.y + r.h / 2 - sy - 10}px) scale(1.6)`, opacity: 0 },
-        ], { duration: 700, easing: "cubic-bezier(.3,0,.3,1)", fill: "forwards" }).finished.then(() => fly.remove());
-        pSeeds[i].wrap.animate([{ opacity: 0, transform: "scale(.15)" }, { opacity: 1, transform: "scale(1)" }],
-          { duration: 650, delay: 450, easing: "cubic-bezier(.2,.8,.2,1)", fill: "both" });
-        fade(pSeeds[i].lab, 0, 1, 400, 650);
+      // ---- 3. the prior runs once per seed, and the three seeds leave it together while it runs ----
+      // one pass of the prior: its layers light up from top to bottom
+      const layers = [...gen.querySelectorAll(".va-layer")];
+      const pass = () => Promise.all(layers.map((ly, j) => {
+        const o = { duration: 210, delay: j * 26, easing: "ease-in-out", pseudoElement: "::after" };
+        const glow = [{ opacity: 0 }, { opacity: 1 }, { opacity: 0 }];
+        ly.children[1].animate(glow, o);
+        return ly.children[0].animate(glow, o).finished;
+      }));
+
+      // each seed has its own noise
+      const grains = SEEDS.map((i) => {
+        const c = document.createElement("canvas");
+        c.width = Math.round(L.seeds[i].w * 1.5); c.height = Math.round(L.seeds[i].h * 1.5); c.className = "va-noise";
+        pSeeds[i].wrap.appendChild(noise(c));
+        return c;
       });
-      await wait(1400);
-      gen.classList.remove("va-busy");
+      // a small copy of the noise rides the tip of its arrow, then opens into the panel
+      const flowOut = (i, ms) => new Promise((done) => {
+        const p = aOut[i].path, len = p.getTotalLength(), r = L.seeds[i], tw = 46, th = tw / sc.aspect;
+        const t = document.createElement("canvas");
+        t.width = grains[i].width; t.height = grains[i].height; t.className = "va-seedtile";
+        t.getContext("2d").drawImage(grains[i], 0, 0);
+        const home = { x: 0, y: 0, w: tw, h: th };
+        place(t, home); t.style.opacity = 0;
+        stage.appendChild(t);
+        p.style.opacity = 1;
+        const t0 = performance.now();
+        const step = (now) => {
+          if (!alive()) { done(); return; }
+          const k = Math.min(1, (now - t0) / ms), e = k * k * (3 - 2 * k);
+          const pt = p.getPointAtLength(len * e), at = { x: pt.x - tw / 2, y: pt.y - th / 2, w: tw, h: th };
+          p.style.strokeDashoffset = len * (1 - e);
+          t.style.transform = morph(home, at);
+          t.style.opacity = Math.min(1, k * 6);
+          if (k < 1) { requestAnimationFrame(step); return; }
+          p.style.strokeDasharray = "none"; p.setAttribute("marker-end", "url(#va-head)");
+          t.animate([{ transform: morph(home, at) }, { transform: morph(home, r) }],
+            { duration: 340, easing: "cubic-bezier(.2,.8,.2,1)", fill: "forwards" }).finished.then(() => {
+            pSeeds[i].wrap.style.opacity = 1; t.remove();
+            fade(pSeeds[i].lab, 0, 1, 300);
+            done();
+          });
+        };
+        requestAnimationFrame(step);
+      });
+      // the seeds travel during the three passes and arrive as the last one ends
+      const flows = Promise.all(SEEDS.map((i) => flowOut(i, 600)));
+      for (let n = 0; n < SEEDS.length; n++) { await pass(); if (!alive()) return; }
+      await flows; if (!alive()) return;
+      // as soon as a seed has opened to full size, its restoration comes out of the noise, quickly
+      await Promise.all(SEEDS.map((i) =>
+        grains[i].animate([{ opacity: 1 }, { opacity: 0 }], { duration: 480, easing: "ease-in-out", fill: "forwards" }).finished));
       if (!alive()) return;
+      grains.forEach((c) => c.remove());
+      await wait(350); if (!alive()) return;
 
       // ---- 4. detection on each seed ----
       const seedEls = SEEDS.map(() => []);
@@ -196,7 +239,7 @@
         for (const b of sc.seedBoxes[i]) {
           const bx = drawBox(b, r, "va-" + b.kind);
           const delay = Math.max(0, clamp01((b.x0 + b.x1) / 2) * 650 - 40);
-          bx.animate([{ opacity: 0, transform: "scale(1.6)" }, { opacity: 1, transform: "scale(1)" }],
+          bx.animate([{ opacity: 0, transform: "scale(1.2)" }, { opacity: 1, transform: "scale(1)" }],
             { duration: 280, delay, easing: "ease-out", fill: "both" });
           seedEls[i].push({ b, bx });
           if (b.kind === "fp") {
@@ -218,24 +261,19 @@
         for (const sb of seedEls[i]) {
           const from = boxRect(sb.b, L.seeds[i]), to = boxRect(sb.b, L.fused);
           const f = el("div", "va-box va-fly va-" + sb.b.kind, stage); place(f, from);
-          flyEls.push({ f, to, g: sb.b.g });
+          flyEls.push({ f, from, to, g: sb.b.g });
           const lift = (i - 1) * 30;
-          flights.push(f.animate([
-            { left: from.x + "px", top: from.y + "px", width: from.w + "px", height: from.h + "px" },
-            { left: (from.x + to.x) / 2 + "px", top: (from.y + to.y) / 2 + lift + "px",
-              width: (from.w + to.w) / 2 + "px", height: (from.h + to.h) / 2 + "px" },
-            { left: to.x + "px", top: to.y + "px", width: to.w + "px", height: to.h + "px" },
-          ], { duration: 1100, delay: i * 200, easing: "cubic-bezier(.45,.05,.3,1)", fill: "forwards" }).finished);
+          const half = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + lift, w: (from.w + to.w) / 2, h: (from.h + to.h) / 2 };
+          flights.push(f.animate([{ transform: morph(from, from) }, { transform: morph(from, half) }, { transform: morph(from, to) }],
+            { duration: 1100, delay: i * 200, easing: "cubic-bezier(.45,.05,.3,1)", fill: "forwards" }).finished);
         }
       });
       await Promise.all(flights); if (!alive()) return;
       await wait(250); if (!alive()) return;
       await Promise.all(flyEls.filter((x) => x.g != null).map((x) => {
         const t = boxRect(sc.fused[x.g], L.fused);
-        return x.f.animate([
-          { left: x.to.x + "px", top: x.to.y + "px", width: x.to.w + "px", height: x.to.h + "px", opacity: 1 },
-          { left: t.x + "px", top: t.y + "px", width: t.w + "px", height: t.h + "px", opacity: .15 },
-        ], { duration: 550, easing: "ease-in-out", fill: "forwards" }).finished;
+        return x.f.animate([{ transform: morph(x.from, x.to), opacity: 1 }, { transform: morph(x.from, t), opacity: .15 }],
+          { duration: 550, easing: "ease-in-out", fill: "forwards" }).finished;
       })); if (!alive()) return;
       flyEls.forEach((x) => x.f.remove());
 
@@ -260,7 +298,7 @@
       for (const x of fusedEls) {
         if (x.dropped) {
           x.e.classList.add("va-dropped");
-          const tag = el("div", "va-tag va-tag-grey", stage, "dropped");
+          const tag = el("div", "va-tag va-tag-green", stage, "dropped");
           Object.assign(tag.style, { left: x.r.x + x.r.w / 2 + "px", top: x.r.y - 3 + "px" });
           fade(tag, 0, 1, 300);
           fade(x.e, 1, .55, 700, 400);
@@ -268,7 +306,7 @@
         } else {
           if (x.promoted) {
             x.e.classList.add("va-promoted");
-            const tag = el("div", "va-tag va-tag-blue", stage, "promoted");
+            const tag = el("div", "va-tag va-tag-green", stage, "promoted");
             Object.assign(tag.style, { left: x.r.x + x.r.w / 2 + "px", top: x.r.y - 3 + "px" });
             fade(tag, 0, 1, 300);
           }
