@@ -20,7 +20,8 @@ h1 .name { font-weight:700; }
 .affil sup { font-size:.65em; margin-right:2px; }
 .links { margin-top:22px; display:flex; gap:10px; justify-content:center; flex-wrap:wrap; }
 .btn { display:inline-flex; align-items:center; gap:8px; padding:9px 18px; border-radius:999px; background:#363636; color:#fff; text-decoration:none; font-size:.95rem; border:0; cursor:pointer; font-family:inherit; }
-.btn.soon { opacity:.45; pointer-events:none; }
+.btn.soon { opacity:.45; pointer-events:none; cursor:default; }
+.btn small { font-size:.78em; opacity:.85; }
 .btn .emoji { font-size:1.05em; line-height:1; }
 
 .teaser img, figure img { width:100%; display:block; }
